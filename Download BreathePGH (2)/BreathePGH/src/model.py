@@ -184,3 +184,4 @@ def train_models(df):
                 ),
             ]
         ),
+    }
