@@ -179,4 +179,8 @@ def train_models(df):
                     "model",
                     DummyClassifier(
                         strategy="most_frequent",
-                        random_state=
+                        random_state=RANDOM_STATE,
+                    ),
+                ),
+            ]
+        ),
