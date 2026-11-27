@@ -34,6 +34,7 @@ NON_FEATURES = {
 
 
 def _numeric_features(df):
+    """Return numeric columns that are safe to use as predictors."""
     return [
         column
         for column in df.columns
@@ -44,115 +45,111 @@ def _numeric_features(df):
     ]
 
 
-def evaluate(y_true, y_pred, y_probability):
+def evaluate(y_true, y_pred, probabilities):
+    """Calculate classification metrics."""
+
     results = {
-        "accuracy": accuracy_score(
-            y_true,
-            y_pred,
-        ),
+        "accuracy": accuracy_score(y_true, y_pred),
         "precision": precision_score(
-            y_true,
-            y_pred,
-            zero_division=0,
+            y_true, y_pred, zero_division=0
         ),
         "recall": recall_score(
-            y_true,
-            y_pred,
-            zero_division=0,
+            y_true, y_pred, zero_division=0
         ),
         "f1": f1_score(
-            y_true,
-            y_pred,
-            zero_division=0,
+            y_true, y_pred, zero_division=0
         ),
-        "positive_rate": float(
-            np.mean(y_true)
-        ),
-        "predicted_positive_rate": float(
-            np.mean(y_pred)
-        ),
-        "n_test": int(
-            len(y_true)
-        ),
+        "positive_rate": float(np.mean(y_true)),
+        "predicted_positive_rate": float(np.mean(y_pred)),
+        "n_test": int(len(y_true)),
     }
 
     if pd.Series(y_true).nunique() == 2:
         results["roc_auc"] = roc_auc_score(
-            y_true,
-            y_probability,
+            y_true, probabilities
         )
 
         results["pr_auc"] = average_precision_score(
-            y_true,
-            y_probability,
+            y_true, probabilities
         )
 
-    results["confusion_matrix"] = (
-        confusion_matrix(
-            y_true,
-            y_pred,
-            labels=[0, 1],
-        )
-        .tolist()
-    )
+    results["confusion_matrix"] = confusion_matrix(
+        y_true,
+        y_pred,
+        labels=[0, 1],
+    ).tolist()
 
     return results
 
 
 def train_models(df):
+    """
+    Train:
+    1. Dummy baseline
+    2. Logistic Regression
+    3. Random Forest
+
+    Oldest 70% = training
+    Newest 30% = testing
+    """
+
     if len(df) < 100:
         raise ValueError(
             "At least 100 dated observations "
             "are required for modeling."
         )
 
-    features = _numeric_features(df)
+    candidate_features = _numeric_features(df)
 
-    if not features:
+    if not candidate_features:
         raise ValueError(
             "No usable numeric model features were found."
         )
 
-    leaked_features = (
-        set(features)
-        & NON_FEATURES
-    )
+    split_index = int(len(df) * 0.70)
 
-    if leaked_features:
-        raise AssertionError(
-            "Future or target fields were found "
-            "in the feature list: "
-            f"{sorted(leaked_features)}"
+    train = df.iloc[:split_index].copy()
+    test = df.iloc[split_index:].copy()
+
+    # Remove predictors that contain no usable values
+    # during the training period.
+    all_missing_features = [
+        column
+        for column in candidate_features
+        if train[column].isna().all()
+    ]
+
+    features = [
+        column
+        for column in candidate_features
+        if column not in all_missing_features
+    ]
+
+    if not features:
+        raise ValueError(
+            "All candidate features are empty "
+            "in the training data."
         )
 
-    split_index = int(
-        len(df) * 0.70
-    )
+    # Final leakage check.
+    leaked = set(features) & NON_FEATURES
 
-    train = (
-        df.iloc[:split_index]
-        .copy()
-    )
-
-    test = (
-        df.iloc[split_index:]
-        .copy()
-    )
+    if leaked:
+        raise AssertionError(
+            "Future/target leakage detected: "
+            f"{sorted(leaked)}"
+        )
 
     X_train = train[features]
     X_test = test[features]
 
     y_train = (
-        train[
-            "target_tomorrow_unhealthy"
-        ]
+        train["target_tomorrow_unhealthy"]
         .astype(int)
     )
 
     y_test = (
-        test[
-            "target_tomorrow_unhealthy"
-        ]
+        test["target_tomorrow_unhealthy"]
         .astype(int)
     )
 
@@ -162,17 +159,15 @@ def train_models(df):
     ):
         raise ValueError(
             "Training and test periods must each "
-            "contain both target classes. "
-            "Inspect the date range and target threshold."
+            "contain both target classes."
         )
+
     models = {
         "dummy_most_frequent": Pipeline(
-            steps=[
+            [
                 (
                     "impute",
-                    SimpleImputer(
-                        strategy="median"
-                    ),
+                    SimpleImputer(strategy="median"),
                 ),
                 (
                     "model",
@@ -185,12 +180,10 @@ def train_models(df):
         ),
 
         "logistic_regression": Pipeline(
-            steps=[
+            [
                 (
                     "impute",
-                    SimpleImputer(
-                        strategy="median"
-                    ),
+                    SimpleImputer(strategy="median"),
                 ),
                 (
                     "scale",
@@ -208,12 +201,10 @@ def train_models(df):
         ),
 
         "random_forest": Pipeline(
-            steps=[
+            [
                 (
                     "impute",
-                    SimpleImputer(
-                        strategy="median"
-                    ),
+                    SimpleImputer(strategy="median"),
                 ),
                 (
                     "model",
@@ -228,50 +219,6 @@ def train_models(df):
             ]
         ),
     }
-            "random_forest": Pipeline(
-            steps=[
-                (
-                    "impute",
-                    SimpleImputer(
-                        strategy="median"
-                    ),
-                ),
-                (
-                    "model",
-                    RandomForestClassifier(
-                        n_estimators=400,
-                        min_samples_leaf=4,
-                        class_weight="balanced_subsample",
-                        random_state=RANDOM_STATE,
-                        n_jobs=-1,
-                    ),
-                ),
-            ]
-        ),
-    }
-    # Remove features that contain no usable values in the
-    # training period. These cannot contribute to learning.
-    all_missing_training_features = [
-        feature
-        for feature in features
-        if X_train[feature].isna().all()
-    ]
-
-    valid_features = [
-        feature
-        for feature in features
-        if feature not in all_missing_training_features
-    ]
-
-    if not valid_features:
-        raise ValueError(
-            "All model features are empty "
-            "in the training period."
-        )
-
-    # Restrict the train/test matrices to usable features.
-    X_train = X_train[valid_features]
-    X_test = X_test[valid_features]
 
     metrics = {
         "_metadata": {
@@ -293,17 +240,13 @@ def train_models(df):
             "test_end":
                 str(test["date"].max().date()),
 
-            "n_train":
-                int(len(train)),
+            "n_train": int(len(train)),
+            "n_test": int(len(test)),
 
-            "n_test":
-                int(len(test)),
-
-            "features":
-                valid_features,
+            "features": features,
 
             "dropped_all_missing_training_features":
-                all_missing_training_features,
+                all_missing_features,
         }
     }
 
@@ -315,7 +258,6 @@ def train_models(df):
         ]
     ].copy()
 
-    # Train and evaluate all three models.
     for model_name, model in models.items():
 
         model.fit(
@@ -323,11 +265,9 @@ def train_models(df):
             y_train,
         )
 
-        probabilities = (
-            model.predict_proba(
-                X_test
-            )[:, 1]
-        )
+        probabilities = model.predict_proba(
+            X_test
+        )[:, 1]
 
         predicted_class = (
             probabilities >= 0.5
@@ -352,13 +292,11 @@ def train_models(df):
             PROCESSED / f"{model_name}.joblib",
         )
 
-    # Save predictions.
     predictions.to_csv(
         PROCESSED / "predictions.csv",
         index=False,
     )
 
-    # Save metrics.
     (
         PROCESSED / "metrics.json"
     ).write_text(
@@ -369,33 +307,31 @@ def train_models(df):
     )
 
     # Random Forest feature importance.
-    random_forest = (
-        models["random_forest"]
-        .named_steps["model"]
-    )
+    random_forest = models[
+        "random_forest"
+    ].named_steps["model"]
 
     importance_values = (
         random_forest.feature_importances_
     )
 
-    if len(valid_features) != len(importance_values):
+    if len(features) != len(importance_values):
         raise ValueError(
             "Feature-name count does not match "
             "Random Forest importance count: "
-            f"{len(valid_features)} names vs "
+            f"{len(features)} names vs "
             f"{len(importance_values)} importances."
         )
 
-    importance = (
-        pd.DataFrame(
-            {
-                "feature":
-                    valid_features,
+    importance = pd.DataFrame(
+        {
+            "feature": features,
+            "importance": importance_values,
+        }
+    )
 
-                "importance":
-                    importance_values,
-            }
-        )
+    importance = (
+        importance
         .sort_values(
             "importance",
             ascending=False,
@@ -423,7 +359,7 @@ def charts(
     importance,
     y_test,
 ):
-    """Generate the five primary BreathePGH charts."""
+    """Create the five BreathePGH analysis charts."""
 
     CHARTS.mkdir(
         parents=True,
@@ -475,9 +411,7 @@ def charts(
 
     plt.figure(figsize=(8, 4))
 
-    monthly.plot(
-        kind="bar"
-    )
+    monthly.plot(kind="bar")
 
     plt.title(
         "Next-Day Elevated-AQI Rate "
@@ -498,7 +432,7 @@ def charts(
 
     plt.close()
 
-    # 3. Random Forest confusion matrix
+    # 3. Confusion matrix
     confusion = np.array(
         metrics[
             "random_forest"
@@ -597,7 +531,7 @@ def charts(
 
     plt.close()
 
-    # 5. Random Forest feature importance
+    # 5. Feature importance
     top_features = (
         importance
         .head(15)
