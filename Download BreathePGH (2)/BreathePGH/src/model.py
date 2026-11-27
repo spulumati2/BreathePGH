@@ -165,7 +165,6 @@ def train_models(df):
             "contain both target classes. "
             "Inspect the date range and target threshold."
         )
-
     models = {
         "dummy_most_frequent": Pipeline(
             steps=[
@@ -184,4 +183,49 @@ def train_models(df):
                 ),
             ]
         ),
+
+        "logistic_regression": Pipeline(
+            steps=[
+                (
+                    "impute",
+                    SimpleImputer(
+                        strategy="median"
+                    ),
+                ),
+                (
+                    "scale",
+                    StandardScaler(),
+                ),
+                (
+                    "model",
+                    LogisticRegression(
+                        max_iter=2000,
+                        class_weight="balanced",
+                        random_state=RANDOM_STATE,
+                    ),
+                ),
+            ]
+        ),
+
+        "random_forest": Pipeline(
+            steps=[
+                (
+                    "impute",
+                    SimpleImputer(
+                        strategy="median"
+                    ),
+                ),
+                (
+                    "model",
+                    RandomForestClassifier(
+                        n_estimators=400,
+                        min_samples_leaf=4,
+                        class_weight="balanced_subsample",
+                        random_state=RANDOM_STATE,
+                        n_jobs=-1,
+                    ),
+                ),
+            ]
+        ),
     }
+    
