@@ -1,0 +1,120 @@
+{
+  "_metadata": {
+    "prediction_cutoff": "end of current calendar day",
+    "target": "next calendar day county maximum AQI > 50",
+    "train_start": "2016-01-01",
+    "train_end": "2023-08-18",
+    "test_start": "2023-08-19",
+    "test_end": "2026-11-25",
+    "n_train": 2787,
+    "n_test": 1195,
+    "features": [
+      "aqi_max",
+      "aqi_mean",
+      "monitor_records",
+      "sites_reporting",
+      "parameters_reporting",
+      "aqi_param_co",
+      "aqi_param_co_ppb",
+      "aqi_param_co_ppm",
+      "aqi_param_no2",
+      "aqi_param_no2_200",
+      "aqi_param_no2_500",
+      "aqi_param_ozone",
+      "aqi_param_pm10",
+      "aqi_param_pm10_640",
+      "aqi_param_pm10b",
+      "aqi_param_pm25",
+      "aqi_param_pm25_2",
+      "aqi_param_pm25_640",
+      "aqi_param_pm25b",
+      "aqi_param_pm25t",
+      "aqi_param_so2",
+      "aqi_param_so2_100",
+      "aqi_param_so2_ppb",
+      "aqi_param_so2_ppm",
+      "temperature_2m_max",
+      "temperature_2m_min",
+      "temperature_2m_mean",
+      "precipitation_sum",
+      "rain_sum",
+      "snowfall_sum",
+      "wind_speed_10m_max",
+      "wind_gusts_10m_max",
+      "wind_direction_10m_dominant",
+      "shortwave_radiation_sum",
+      "aqi_max_lag_1",
+      "aqi_max_lag_2",
+      "aqi_max_lag_3",
+      "aqi_max_lag_7",
+      "aqi_max_roll3",
+      "aqi_max_roll7",
+      "month",
+      "month_sin",
+      "month_cos"
+    ]
+  },
+  "dummy_most_frequent": {
+    "accuracy": 0.49623430962343096,
+    "precision": 0.49623430962343096,
+    "recall": 1.0,
+    "f1": 0.6633109619686801,
+    "positive_rate": 0.49623430962343096,
+    "predicted_positive_rate": 1.0,
+    "n_test": 1195,
+    "roc_auc": 0.5,
+    "pr_auc": 0.49623430962343096,
+    "confusion_matrix": [
+      [
+        0,
+        602
+      ],
+      [
+        0,
+        593
+      ]
+    ]
+  },
+  "logistic_regression": {
+    "accuracy": 0.7539748953974895,
+    "precision": 0.7241379310344828,
+    "recall": 0.8145025295109612,
+    "f1": 0.7666666666666667,
+    "positive_rate": 0.49623430962343096,
+    "predicted_positive_rate": 0.5581589958158996,
+    "n_test": 1195,
+    "roc_auc": 0.836240076641661,
+    "pr_auc": 0.8278849563756099,
+    "confusion_matrix": [
+      [
+        418,
+        184
+      ],
+      [
+        110,
+        483
+      ]
+    ]
+  },
+  "random_forest": {
+    "accuracy": 0.7497907949790795,
+    "precision": 0.723404255319149,
+    "recall": 0.8026981450252951,
+    "f1": 0.7609912070343725,
+    "positive_rate": 0.49623430962343096,
+    "predicted_positive_rate": 0.5506276150627615,
+    "n_test": 1195,
+    "roc_auc": 0.8480248525152247,
+    "pr_auc": 0.844102225991145,
+    "confusion_matrix": [
+      [
+        420,
+        182
+      ],
+      [
+        117,
+        476
+      ]
+    ]
+  }
+}
