@@ -15,10 +15,7 @@
       "sites_reporting",
       "parameters_reporting",
       "aqi_param_co",
-      "aqi_param_co_ppb",
-      "aqi_param_co_ppm",
       "aqi_param_no2",
-      "aqi_param_no2_200",
       "aqi_param_no2_500",
       "aqi_param_ozone",
       "aqi_param_pm10",
@@ -30,9 +27,6 @@
       "aqi_param_pm25b",
       "aqi_param_pm25t",
       "aqi_param_so2",
-      "aqi_param_so2_100",
-      "aqi_param_so2_ppb",
-      "aqi_param_so2_ppm",
       "temperature_2m_max",
       "temperature_2m_min",
       "temperature_2m_mean",
@@ -52,6 +46,14 @@
       "month",
       "month_sin",
       "month_cos"
+    ],
+    "dropped_all_missing_training_features": [
+      "aqi_param_co_ppb",
+      "aqi_param_co_ppm",
+      "aqi_param_no2_200",
+      "aqi_param_so2_100",
+      "aqi_param_so2_ppb",
+      "aqi_param_so2_ppm"
     ]
   },
   "dummy_most_frequent": {
