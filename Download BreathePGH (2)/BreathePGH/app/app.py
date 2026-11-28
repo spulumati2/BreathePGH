@@ -6,10 +6,18 @@ import pandas as pd
 import streamlit as st
 
 
+# ============================================================
+# PATHS
+# ============================================================
+
 ROOT = Path(__file__).resolve().parents[1]
 PROCESSED = ROOT / "data" / "processed"
 CHARTS = ROOT / "charts"
 
+
+# ============================================================
+# PAGE SETUP
+# ============================================================
 
 st.set_page_config(
     page_title="BreathePGH | Pittsburgh Air Quality",
@@ -27,11 +35,7 @@ st.markdown(
     """
     <style>
     .stApp {
-        background: linear-gradient(
-            180deg,
-            #f6f9fd 0%,
-            #ffffff 45%
-        );
+        background: linear-gradient(180deg, #f6f9fd 0%, #ffffff 45%);
     }
 
     .block-container {
@@ -85,34 +89,6 @@ st.markdown(
         text-transform: uppercase;
     }
 
-    .metric-card {
-        background: white;
-        border: 1px solid #dce3ec;
-        border-radius: 18px;
-        padding: 1.1rem;
-        box-shadow: 0 8px 25px rgba(11,31,51,.06);
-        height: 100%;
-    }
-
-    .metric-label {
-        font-size: .76rem;
-        color: #687386;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
-    }
-
-    .metric-value {
-        font-size: 2rem;
-        color: #0b1f33;
-        font-weight: 800;
-    }
-
-    .metric-note {
-        font-size: .84rem;
-        color: #687386;
-    }
-
     .callout {
         background: #effaf5;
         border-left: 5px solid #1f9d68;
@@ -138,14 +114,14 @@ st.markdown(
 
 
 # ============================================================
-# LOAD VERIFIED RESULTS
+# LOAD DATA
 # ============================================================
 
 @st.cache_data(show_spinner=False)
 def load_data():
     files = {
         "metrics": PROCESSED / "metrics.json",
-        "data": PROCESSED / "model_data.csv",
+        "model_data": PROCESSED / "model_data.csv",
         "predictions": PROCESSED / "predictions.csv",
         "importance": PROCESSED / "feature_importance.csv",
     }
@@ -159,33 +135,27 @@ def load_data():
     if missing:
         return None, missing
 
-    return {
+    data = {
         "metrics": json.loads(
-            files["metrics"].read_text(
-                encoding="utf-8"
-            )
+            files["metrics"].read_text(encoding="utf-8")
         ),
-        "data": pd.read_csv(
-            files["data"],
-            parse_dates=[
-                "date",
-                "target_date",
-            ],
+        "model_data": pd.read_csv(
+            files["model_data"],
+            parse_dates=["date", "target_date"],
         ),
         "predictions": pd.read_csv(
             files["predictions"],
-            parse_dates=[
-                "date",
-                "target_date",
-            ],
+            parse_dates=["date", "target_date"],
         ),
         "importance": pd.read_csv(
             files["importance"]
         ),
-    }, []
+    }
+
+    return data, []
 
 
-bundle, missing = load_data()
+bundle, missing_files = load_data()
 
 
 # ============================================================
@@ -193,13 +163,8 @@ bundle, missing = load_data()
 # ============================================================
 
 with st.sidebar:
-    st.markdown(
-        "## 🌬️ BreathePGH"
-    )
-
-    st.caption(
-        "AI & Data Science research project"
-    )
+    st.markdown("## 🌬️ BreathePGH")
+    st.caption("AI & Data Science research project")
 
     page = st.radio(
         "Navigation",
@@ -216,17 +181,13 @@ with st.sidebar:
     st.markdown("---")
 
     st.caption(
-        "Python · pandas · "
-        "scikit-learn · Streamlit"
+        "Python · pandas · scikit-learn · Streamlit"
     )
-
     st.caption(
         "Target: next-day county AQI > 50"
     )
-
     st.caption(
-        "Validation: oldest 70% train · "
-        "newest 30% test"
+        "Validation: oldest 70% train · newest 30% test"
     )
 
     st.markdown("---")
@@ -253,14 +214,12 @@ st.markdown(
             Pittsburgh Environmental Data Science
         </div>
 
-        <h1>
-            BreathePGH
-        </h1>
+        <h1>BreathePGH</h1>
 
         <p>
-            Using public air-quality and weather data
-            to study whether machine learning can identify
-            elevated Allegheny County AQI one day ahead.
+            Using public air-quality and weather data to study
+            whether machine learning can identify elevated
+            Allegheny County AQI one day ahead.
         </p>
     </div>
     """,
@@ -269,117 +228,83 @@ st.markdown(
 
 
 # ============================================================
-# MISSING DEPLOYMENT FILES
+# HANDLE MISSING DEPLOYMENT RESULTS
 # ============================================================
 
 if bundle is None:
     st.error(
-        "The website is running, but verified "
-        "research result files are missing."
+        "The website is running, but verified research "
+        "result files are missing from this deployment."
     )
 
-    st.markdown(
-        "### Missing files"
-    )
+    st.markdown("### Missing files")
 
-    for filename in missing:
+    for filename in missing_files:
         st.code(filename)
 
     st.info(
         "Run the verified BreathePGH pipeline locally, "
-        "then commit the selected processed result files "
-        "to GitHub."
+        "then commit these processed result files to GitHub."
     )
 
     st.stop()
 
 
 metrics = bundle["metrics"]
-data = bundle["data"]
+model_data = bundle["model_data"]
 predictions = bundle["predictions"]
 importance = bundle["importance"]
 
 
-LABELS = {
+# ============================================================
+# MODEL CONFIGURATION
+# ============================================================
+
+MODEL_LABELS = {
     "dummy_most_frequent": "Dummy Baseline",
     "logistic_regression": "Logistic Regression",
     "random_forest": "Random Forest",
 }
 
-
 available_models = [
-    key
-    for key in LABELS
-    if key in metrics
+    model
+    for model in MODEL_LABELS
+    if model in metrics
 ]
-
 
 if not available_models:
     st.error(
         "No model results were found in metrics.json."
     )
-
     st.stop()
 
 
 HEADLINE_MODEL = (
     "logistic_regression"
-    if "logistic_regression" in metrics
+    if "logistic_regression" in available_models
     else available_models[-1]
 )
 
-
-headline = metrics[
-    HEADLINE_MODEL
-]
+headline = metrics[HEADLINE_MODEL]
 
 
 # ============================================================
-# HELPERS
+# HELPER FUNCTIONS
 # ============================================================
 
 def pct(value):
     return f"{float(value) * 100:.1f}%"
 
 
-def counts(model):
-    cm = metrics[
-        model
-    ][
-        "confusion_matrix"
-    ]
+def confusion_counts(model):
+    matrix = metrics[model]["confusion_matrix"]
 
     return {
-        "tn": int(cm[0][0]),
-        "fp": int(cm[0][1]),
-        "fn": int(cm[1][0]),
-        "tp": int(cm[1][1]),
+        "tn": int(matrix[0][0]),
+        "fp": int(matrix[0][1]),
+        "fn": int(matrix[1][0]),
+        "tp": int(matrix[1][1]),
     }
-
-
-def card(
-    label,
-    value,
-    note="",
-):
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-label">
-                {label}
-            </div>
-
-            <div class="metric-value">
-                {value}
-            </div>
-
-            <div class="metric-note">
-                {note}
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
 
 # ============================================================
@@ -387,111 +312,97 @@ def card(
 # ============================================================
 
 if page == "Overview":
-    c = counts(
-        HEADLINE_MODEL
-    )
+    c = confusion_counts(HEADLINE_MODEL)
 
-    cols = st.columns(4)
+    col1, col2, col3, col4 = st.columns(4)
 
-    with cols[0]:
-        card(
+    with col1:
+        st.metric(
             "Test Accuracy",
-            pct(
-                headline[
-                    "accuracy"
-                ]
-            ),
-            LABELS[
-                HEADLINE_MODEL
-            ],
+            pct(headline["accuracy"]),
         )
 
-    with cols[1]:
-        card(
+    with col2:
+        st.metric(
             "Elevated-Day Recall",
-            pct(
-                headline[
-                    "recall"
-                ]
-            ),
-            (
-                f"{c['tp']} of "
-                f"{c['tp'] + c['fn']} detected"
-            ),
+            pct(headline["recall"]),
         )
 
-    with cols[2]:
-        card(
+    with col3:
+        st.metric(
             "Alert Precision",
-            pct(
-                headline[
-                    "precision"
-                ]
-            ),
-            "Correct elevated predictions",
+            pct(headline["precision"]),
         )
 
-    with cols[3]:
-        roc_auc = headline.get(
-            "roc_auc"
-        )
+    with col4:
+        roc_auc = headline.get("roc_auc")
 
-        card(
+        st.metric(
             "ROC-AUC",
             (
                 f"{roc_auc:.3f}"
                 if roc_auc is not None
                 else "N/A"
             ),
-            "Probability ranking",
         )
 
-    st.markdown(
-        "## Key result"
+    st.caption(
+        f"{MODEL_LABELS[HEADLINE_MODEL]} detected "
+        f"{c['tp']} of {c['tp'] + c['fn']} "
+        f"elevated-AQI test days."
     )
+
+    st.markdown("## Key result")
 
     st.markdown(
         f"""
         <div class="callout">
         <b>
-        {LABELS[HEADLINE_MODEL]} detected
-        {c['tp']} of
-        {c['tp'] + c['fn']}
+        {MODEL_LABELS[HEADLINE_MODEL]} detected
+        {c['tp']} of {c['tp'] + c['fn']}
         actual elevated-AQI test days.
         </b>
-        <br>
+        <br><br>
         That corresponds to
         <b>{pct(headline['recall'])} recall</b>
         with
-        <b>{pct(headline['accuracy'])} overall accuracy</b>.
+        <b>{pct(headline['accuracy'])} overall accuracy</b>
+        on the held-out chronological test period.
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    st.markdown(
-        "## How the project works"
-    )
+    st.markdown("## How the project works")
 
     st.markdown(
-        "**Allegheny County AQI + Pittsburgh Weather** "
-        "→ **Data cleaning** "
-        "→ **Feature engineering** "
-        "→ **Chronological training** "
-        "→ **Next-day evaluation**"
+        """
+        **Allegheny County AQI + Pittsburgh Weather**
+
+        ↓
+
+        **Data cleaning and daily aggregation**
+
+        ↓
+
+        **AQI history + weather + seasonality features**
+
+        ↓
+
+        **Chronological model training**
+
+        ↓
+
+        **Next-calendar-day AQI evaluation**
+        """
     )
 
-    chart = (
-        CHARTS
-        / "aqi_over_time.png"
-    )
+    chart = CHARTS / "aqi_over_time.png"
 
     if chart.exists():
         st.image(
             str(chart),
-            caption=(
-                "Historical daily maximum AQI"
-            ),
+            caption="Historical daily maximum AQI",
             use_container_width=True,
         )
 
@@ -501,100 +412,71 @@ if page == "Overview":
 # ============================================================
 
 elif page == "Model Results":
-    st.markdown(
-        "## Model comparison"
-    )
+    st.markdown("## Model comparison")
 
     rows = []
 
     for key in available_models:
-        model_metrics = metrics[
-            key
-        ]
+        m = metrics[key]
 
         rows.append(
             {
-                "Model":
-                    LABELS[key],
+                "Model": MODEL_LABELS[key],
+                "Accuracy": m["accuracy"],
+                "Precision": m["precision"],
+                "Recall": m["recall"],
+                "F1": m["f1"],
+                "ROC-AUC": m.get("roc_auc"),
+                "PR-AUC": m.get("pr_auc"),
+            }
+        )
 
-                "Accuracy":
-                    model_metrics[
-                        "accuracy"
-                    ],
-
-                "Precision":
-                    model_metrics[
-                        "precision"
-                    ],
-
-                "Recall":
-                    model_metrics[
-                        "recall"
-                    ],
-
-                "F1":
-                    model_metrics[
-                        "f1"
-                    ],
-
-                "ROC-AUC":
-                    model_metrics.get(
-                        "roc_auc"
-                    ),
-
-                "PR-AUC":
-                    model_metrics.get(
-                        "pr_auc"
-                    ),
-          ws)
+    comparison = (
+        pd.DataFrame(rows)
         .set_index("Model")
     )
 
     st.dataframe(
-        table.style.format(
-            "{:.3f}"
-        ),
+        comparison.style.format("{:.3f}"),
         use_container_width=True,
     )
 
-    model = st.selectbox(
+    selected_model = st.selectbox(
         "Inspect model",
         available_models,
-        format_func=lambda key:
-            LABELS[key],
         index=available_models.index(
             HEADLINE_MODEL
         ),
+        format_func=lambda model:
+            MODEL_LABELS[model],
     )
 
-    model_counts = counts(
-        model
-    )
+    c = confusion_counts(selected_model)
 
-    cols = st.columns(4)
+    col1, col2, col3, col4 = st.columns(4)
 
-    with colscard(
+    with col1:
+        st.metric(
             "True Positives",
-            model_counts["tp"],
-            "Elevated days detected",
+            c["tp"],
         )
 
-    with colscard(
+    with col2:
+        st.metric(
             "False Negatives",
-            model_counts["fn"],
-            "Elevated days missed",
+            c["fn"],
         )
 
-    with colscard(
+    with col3:
+        st.metric(
             "False Positives",
-            model_counts["fp"],
-            "False warnings",
+            c["fp"],
         )
 
-    with colscard(
+    with col4:
+        st.metric(
             "True Negatives",
-            model_counts["tn"],
-            "Normal days identified",
+            c["tn"],
         )
 
     st.markdown(
@@ -603,7 +485,7 @@ elif page == "Model Results":
 
     st.caption(
         "Feature importance shows model reliance, "
-        "not causation."
+        "not proof of causation."
     )
 
     if importance.empty:
@@ -635,19 +517,15 @@ elif page == "Model Results":
             value=default_features,
         )
 
-        top = (
+        top_features = (
             importance
             .head(top_n)
-            .sort_values(
-                "importance"
-            )
-            .set_index(
-                "feature"
-            )
+            .sort_values("importance")
+            .set_index("feature")
         )
 
         st.bar_chart(
-            top,
+            top_features,
             horizontal=True,
         )
 
@@ -661,12 +539,9 @@ elif page == "Model Results":
 
         if confusion_chart.exists():
             st.image(
-                str(
-                    confusion_chart
-                ),
+                str(confusion_chart),
                 caption=(
-                    "Random Forest "
-                    "confusion matrix"
+                    "Random Forest confusion matrix"
                 ),
                 use_container_width=True,
             )
@@ -679,12 +554,9 @@ elif page == "Model Results":
 
         if pr_chart.exists():
             st.image(
-                str(
-                    pr_chart
-                ),
+                str(pr_chart),
                 caption=(
-                    "Random Forest "
-                    "precision-recall curve"
+                    "Random Forest precision-recall curve"
                 ),
                 use_container_width=True,
             )
@@ -700,13 +572,13 @@ elif page == "Predictions":
     )
 
     prediction_models = [
-        key
-        for key in available_models
+        model
+        for model in available_models
         if (
-            f"{key}_prob"
+            f"{model}_prob"
             in predictions.columns
             and
-            f"{key}_prediction"
+            f"{model}_prediction"
             in predictions.columns
         )
     ]
@@ -715,14 +587,11 @@ elif page == "Predictions":
         st.warning(
             "No prediction columns were found."
         )
-
         st.stop()
 
-    model = st.selectbox(
+    selected_model = st.selectbox(
         "Model",
         prediction_models,
-        format_func=lambda key:
-            LABELS[key],
         index=(
             prediction_models.index(
                 HEADLINE_MODEL
@@ -731,14 +600,16 @@ elif page == "Predictions":
             in prediction_models
             else 0
         ),
+        format_func=lambda model:
+            MODEL_LABELS[model],
     )
 
     probability_column = (
-        f"{model}_prob"
+        f"{selected_model}_prob"
     )
 
     prediction_column = (
-        f"{model}_prediction"
+        f"{selected_model}_prediction"
     )
 
     actual = (
@@ -768,14 +639,8 @@ elif page == "Predictions":
         ),
     )
 
-    display = (
-        predictions
-        .copy()
-    )
-
-    display[
-        "Result"
-    ] = result
+    display = predictions.copy()
+    display["Result"] = result
 
     choices = st.multiselect(
         "Show",
@@ -792,17 +657,13 @@ elif page == "Predictions":
     )
 
     display = display[
-        display[
-            "Result"
-        ]
-        .isin(
+        display["Result"].isin(
             choices
         )
     ]
 
     st.caption(
-        f"{len(display):,} held-out "
-        "test predictions"
+        f"{len(display):,} held-out test predictions"
     )
 
     st.dataframe(
@@ -913,9 +774,7 @@ elif page == "Methodology":
 
     if features:
         st.write(
-            ", ".join(
-                features
-            )
+            ", ".join(features)
         )
 
     else:
@@ -951,13 +810,11 @@ elif page == "Limitations":
         """
         <div class="callout warning">
         <b>
-        BreathePGH is an educational
-        research prototype.
+        BreathePGH is an educational research prototype.
         </b>
-        <br>
-        It is not an official air-quality
-        forecast, health alert,
-        or medical-advice system.
+        <br><br>
+        It is not an official air-quality forecast,
+        health alert, or medical-advice system.
         </div>
         """,
         unsafe_allow_html=True,
@@ -994,8 +851,7 @@ elif page == "Limitations":
         "Prediction is not causation":
             (
                 "Feature importance indicates predictive "
-                "association, not physical "
-                "cause-and-effect."
+                "association, not physical cause-and-effect."
             ),
 
         "Test-set discipline":
@@ -1006,9 +862,7 @@ elif page == "Limitations":
             ),
     }
 
-    for title, text in (
-        limitations.items()
-    ):
+    for title, text in limitations.items():
         st.markdown(
             f"### {title}"
         )
